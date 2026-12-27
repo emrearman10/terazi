@@ -336,7 +336,10 @@ const A = {
     } catch (e) { if (e.name !== 'AbortError') toast('Yedek alınamadı, tekrar dene.'); }
   },
   import: () => {
-    const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+    // iOS: sayfaya eklenmemiş input'un change olayı kaybolabiliyor, accept de .json dosyasını soluk gösterebiliyor
+    $('#filepick')?.remove();
+    const i = Object.assign(document.createElement('input'), { type: 'file', id: 'filepick', hidden: true });
+    document.body.append(i);
     i.onchange = async () => {
       let x; try { x = JSON.parse(await i.files[0].text()); } catch { /* aşağıda bildirilir */ }
       if (!validBackup(x) || !x.profile) return toast('Bu dosya bir Terazi yedeği değil.');
