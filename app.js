@@ -82,6 +82,8 @@ function todayView() {
   ui.tilt = Math.max(-1, Math.min(1, t.gap / (t.burn * 0.6))) * 9;
   const room = t.gap - p.deficit;
   const goalP = p.protein ?? 1.6 * kgNow(d);
+  // Kalori hedefinin %30'u yağ, proteinden kalanı karbonhidrat
+  const goalK = Math.max(0, t.burn - p.deficit), goalF = goalK * 0.3 / 9, goalC = Math.max(0, (goalK - goalP * 4 - goalF * 9) / 4);
   const macro = (n, v, goal) => h`<div class="m"><div><b>${n}</b><span>${fmt(v)}${goal ? ` / ${fmt(goal)}` : ''} g</span></div>${goal && h`<div class="bar"><i style="width:${Math.min(100, v / goal * 100)}%"></i></div>`}</div>`;
   const acts = S.acts.filter(a => a.d === d), log = S.log.filter(e => e.d === d);
   const plan = S.program.filter(x => x.wd.includes(weekday(d)) && !S.sessions.some(s => s.d === d && s.pid === x.id));
@@ -93,7 +95,7 @@ function todayView() {
     ? h`<strong class="${t.gap >= 0 ? 'gap' : 'over'}">${fmt(Math.abs(t.gap))} kcal ${t.gap >= 0 ? 'açık' : 'fazla'}</strong><span class="soft">${!log.length ? 'Bu gün için yemek kaydı yok.' : !isToday ? 'Günün sonucu' : room >= 0 ? `Günü böyle bitirirsen. ${fmt(p.deficit)} açık hedefin için ${fmt(room)} kcal daha yiyebilirsin.` : `Günü böyle bitirirsen. ${fmt(p.deficit)} açık hedefini ${fmt(-room)} kcal geçtin.`}</span>`
     : h`<strong>Terazi boş</strong><span class="soft">İlk öğününü ekleyince açığını burada görürsün.</span>`}</div>
   ${needBackup() && h`<div class="note warn">Son yedeğin üzerinden iki haftadan fazla geçti. <button class="link" data-a="export">Yedek al</button></div>`}
-  <div class="label"><h2>Besin değerleri</h2>${macro('Protein', t.p, goalP)}${macro('Karbonhidrat', t.c)}${macro('Yağ', t.f)}</div>
+  <div class="label"><h2>Besin değerleri</h2>${macro('Protein', t.p, goalP)}${macro('Karbonhidrat', t.c, goalC)}${macro('Yağ', t.f, goalF)}</div>
   ${MEALS.map(([m, name]) => {
     const es = log.filter(e => e.m === m), s = L.sum(es.map(e => L.scale(e, e.g))), y = S.log.some(e => e.d === L.addDays(d, -1) && e.m === m);
     return h`<section><div class="head"><h2>${name}</h2><div class="row">${es.length ? h`<span class="sum">${fmt(s.k)} kcal</span>` : ''}<button class="plus" data-a="addFood" data-x="${m}" aria-label="${name}: yemek ekle">+</button></div></div>
