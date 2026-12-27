@@ -254,7 +254,7 @@ const lastSets = name => S.sessions.slice().sort((a, b) => b.d.localeCompare(a.d
 const confirmSheet = (t, p, b, yes) => openSheet('confirm', { t, p, b, yes });
 
 /* ---------- barkod ---------- */
-const loadZxing = () => window.ZXingBrowser ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/zxing-browser.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+const loadZxing = () => window.ZXingBrowser ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'zxing-browser.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
 async function startScan() {
   const mine = sheet, alive = () => sheet === mine && sheet?.view === 'scan', msg = t => { if (alive()) $('#scanmsg').textContent = t; };
   let done = false;
