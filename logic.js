@@ -19,14 +19,26 @@ export function num(v) {
 
 export const fold = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
 
+// Türkçe (n) ve İngilizce (e) adda arar. Türkçe adda kelime başından tutanlar öne gelir.
+const index = new WeakMap();
+const words = s => fold(s).split(/[^a-z0-9%]+/).filter(Boolean);
+function keyOf(f) {
+  if (!index.has(f)) index.set(f, { n: ' ' + words(f.n).join(' '), e: ' ' + words(f.e || '').join(' ') });
+  return index.get(f);
+}
 export function searchFoods(foods, q) {
-  const words = fold(q).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return foods
-    .map(f => ({ f, n: fold(f.n) }))
-    .filter(({ n }) => words.every(w => n.includes(w)))
-    .sort((a, b) => (b.n.startsWith(words[0]) - a.n.startsWith(words[0])) || a.n.length - b.n.length)
-    .map(({ f }) => f);
+  const find = ws => foods.flatMap((f, i) => {
+    const k = keyOf(f);
+    if (!ws.every(w => k.n.includes(w) || k.e.includes(w))) return [];
+    const exact = ws.every(w => `${k.n} `.includes(` ${w} `)), tr = ws.every(w => k.n.includes(' ' + w)), en = ws.every(w => k.e.includes(' ' + w));
+    const score = (exact ? 0 : tr ? 8 : en ? 20 : 40) + (k.n.startsWith(' ' + ws[0]) ? 0 : 4) + (f.dish || f.s ? 0 : 2);
+    return [{ f, i, score, len: k.n.length }];
+  }).sort((a, b) => a.score - b.score || a.len - b.len || a.i - b.i).map(x => x.f);
+  const ws = words(q);
+  if (!ws.length) return [];
+  const hit = find(ws);
+  // "tavuk göğsü", "mercimek çorbası" gibi ekli yazımlar için kelime sonlarını kısaltıp bir daha dene
+  return hit.length ? hit : find(ws.map(w => w.slice(0, Math.max(3, w.length - 2))));
 }
 
 const MACROS = ['k', 'p', 'c', 'f'];
@@ -50,6 +62,12 @@ export function weightOn(weights, date) {
   const keys = Object.keys(weights).sort();
   if (!keys.length) return null;
   return weights[keys.filter(k => k <= date).pop() ?? keys[0]];
+}
+
+// Hazır ev yemeğinin malzemelerini gıda listesinden bulup 100 g değerlerini hesaplar
+export function buildDish(d, byId) {
+  const items = d.items.map(([id, g]) => { const { n, k, p, c, f } = byId.get(id); return { n, k, p, c, f, g }; });
+  return { ...d, ...recipePer100(items, d.cooked), items, dish: true };
 }
 
 export const ageOn = (birthYear, date) => Number(date.slice(0, 4)) - birthYear;
@@ -113,4 +131,24 @@ export function parseOFF(json) {
     k: v(n?.['energy-kcal_100g']) ?? (kj === null ? null : Math.round(kj / 4.184)),
     p: v(n?.proteins_100g), c: v(n?.carbohydrates_100g), f: v(n?.fat_100g),
   };
+}
+
+// TürKomp gıda sayfasından kopyalanan metni okur (100 g, ortalama sütunu). Karbonhidrat orada da lifsizdir.
+export function parseTurkomp(text) {
+  const val = re => { const m = text.match(re); return m ? num(m[1]) : NaN; };
+  const gap = '[\\s|*]+', n = '([\\d.]*\\d(?:,\\d+)?)';
+  const x = {
+    k: val(new RegExp(`Enerji${gap}kcal${gap}${n}`, 'i')), p: val(new RegExp(`Protein${gap}g${gap}${n}`, 'i')),
+    c: val(new RegExp(`Karbonhidrat${gap}g${gap}${n}`, 'i')), f: val(new RegExp(`Yağ, toplam${gap}g${gap}${n}`, 'i')),
+  };
+  if (Object.values(x).some(Number.isNaN)) return null;
+  const lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean), at = lines.findIndex(s => /^Türkomp Gıda Kodu/i.test(s));
+  const name = text.match(/Veri Bankası - (.+?) - Türkomp/)?.[1] ?? (at > 0 ? lines[at - 1] : '');
+  return { n: /VERİ TABANI/i.test(name) ? '' : name, ...x };
+}
+
+// Aynı adla başlayan hazır kaydın porsiyonunu önerir ("Simit, İzmir" -> simit, 1 adet = 100 g)
+export function suggestPortion(name, foods) {
+  const head = words(name.split(',')[0]).join(' ');
+  return head ? foods.find(f => f.u && words(f.n.split(',')[0]).join(' ') === head)?.u ?? null : null;
 }

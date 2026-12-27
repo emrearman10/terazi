@@ -17,7 +17,7 @@ Terazi yedeklerini (`terazi-TARİH.json`) bu depoya yükleme, herkes görebilir.
 
 ## Dosyalar
 - `logic.js` hesaplamalar, `logic.test.js` testleri
-- `app.js` ekranlar, `store.js` telefondaki kayıt, `foods.js` gıda listesi
+- `app.js` ekranlar, `store.js` telefondaki kayıt, `foods.js` Türkçe gıda listesi (İngilizce adıyla da aranır), `foods-en.js` geniş İngilizce liste, `dishes.js` ev yemekleri
 - `sw.js` internetsiz çalışma. Güncelleme yükleyince yeni sürüm ikinci açılışta gelir.
 
 ## Hesaplar
@@ -26,3 +26,5 @@ Terazi yedeklerini (`terazi-TARİH.json`) bu depoya yükleme, herkes görebilir.
 - Karbonhidrat: USDA değerinden lif düşülür, etiketlerle aynı tanım olsun diye.
 
 Kaynaklar: USDA SR28 (kamu malı), Open Food Facts (ODbL), ZXing (MIT, `zxing-LICENSE.txt`).
+
+TürKomp verisi bu depoda yoktur ve yüklenmemelidir: başka bir veri tabanına aktarmak TÜBİTAK ile sözleşme ister. Uygulama, senin tek tek yapıştırdığın gıdayı sadece telefonuna kaydeder.

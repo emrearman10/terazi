@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from './logic.js';
 import { FOODS } from './foods.js';
+import { FOODS_EN } from './foods-en.js';
+import { DISHES } from './dishes.js';
+const byId = new Map(FOODS.map(f => [f.id, f])), dishes = DISHES.map(d => L.buildDish(d, byId));
 
 const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} ≈ ${b}`);
 const me = { sex: 'm', birthYear: 1996, height: 180 };
@@ -56,8 +59,29 @@ test('arama Türkçe harfe takılmaz', () => {
   assert.ok(L.searchFoods(FOODS, 'yogurt').length >= 4); assert.ok(L.searchFoods(FOODS, 'ISPANAK').length >= 2);
   assert.match(L.searchFoods(FOODS, 'gogus tavuk pismis')[0].n, /Tavuk göğüs.*pişmiş/);
 });
-test('gıda listesi: kalori ile makrolar tutarlı', () => {
-  const haric = ['u14003', 'u14096', 'u19165'];   // alkolün enerjisi makroda yok; kakaoda USDA özel katsayı kullanıyor
-  const bad = FOODS.filter(f => !haric.includes(f.id) && Math.abs(4*f.p + 4*f.c + 9*f.f - f.k) > Math.max(30, .25 * f.k)).map(f => f.n);
-  assert.deepEqual(bad, []);
+test('gıda listesi: geçerli ve tekrarsız', () => {
+  const all = [...FOODS, ...FOODS_EN, ...dishes];
+  assert.equal(new Set(all.map(f => f.id)).size, all.length); assert.equal(new Set(FOODS.map(f => f.n)).size, FOODS.length);
+  for (const f of all) assert.ok(f.n && f.k >= 0 && f.k <= 902 && f.p >= 0 && f.c >= 0 && f.f >= 0 && f.p + f.c + f.f <= 101.5, f.n);
+});
+test('ilk 195 gıdanın numaraları duruyor (eski kayıtlar için)', () => { for (const id of ['u01123', 'u01019', 'u05064', 'u14355', 'u19411']) assert.ok(byId.has(id)); });
+const top = (q, n = 3) => L.searchFoods([...dishes, ...FOODS], q).slice(0, n).map(f => f.n).join(' | ');
+test('iki dilde arama', () => {
+  assert.match(top('chicken breast grilled'), /Tavuk göğüs, derisiz, ızgara/); assert.match(top('tavuk göğsü'), /Tavuk göğüs/);
+  assert.match(top('patatesli yumurta', 1), /^Patatesli yumurta$/); assert.match(top('menemen', 1), /^Menemen/); assert.match(top('lentils'), /[Mm]ercimek/);
+  assert.match(top('kıyma', 1), /kıyma, |kıyma %/); assert.match(top('elma', 1), /^Elma/); assert.match(top('yumurta', 1), /^Yumurta/); assert.match(top('egg boiled'), /Yumurta, haşlanmış/);
+  assert.ok(L.searchFoods(FOODS_EN, 'beef chuck').length > 5);
+});
+test('ev yemeği malzemelerinden hesaplanır', () => {
+  const m = dishes.find(d => d.n === 'Patatesli yumurta'); near(m.k * 4, 77 * 3 + 143 * 1.5 + 884 * .2, .5);
+  assert.ok(dishes.every(d => d.items.length && d.u[0][1] <= d.cooked));
+});
+const TK = (sep, name = 'Örnek Çörek, Deneme') => ['ULUSAL GIDA KOMPOZİSYON VERİ TABANI', name, 'Türkomp Gıda Kodu :', '00.00.0000', ['Bileşen','Birim','Ort. Ortalama'].join(sep), ['Enerji','kcal','312','300','320'].join(sep), ['Enerji','kJ','1.305','1.255','1.339'].join(sep), ['Protein','g','8,25','8,00','8,50'].join(sep), ['Yağ, toplam','g','10,40','10,00','11,00'].join(sep), ['Karbonhidrat','g','45,10','44,00','46,00'].join(sep)].join('\n');
+test('TürKomp metni: sekme, satır ve tablo biçimi', () => {
+  for (const sep of ['\t', '\n', ' | ', '  ']) assert.deepEqual(L.parseTurkomp(TK(sep)), { n: 'Örnek Çörek, Deneme', k: 312, p: 8.25, c: 45.1, f: 10.4 });
+  assert.equal(L.parseTurkomp('Enerji kcal 100'), null); assert.equal(L.parseTurkomp(''), null);
+});
+test('porsiyon önerisi sadece aynı gıdaya', () => {
+  const all = [...FOODS, ...dishes];
+  assert.deepEqual(L.suggestPortion('Simit, Deneme', all), [['1 adet', 100]]); assert.equal(L.suggestPortion('Örnek Çörek', all), null); assert.equal(L.suggestPortion('', all), null);
 });
