@@ -18,6 +18,7 @@ const MEALS = [['k', 'Kahvaltı'], ['o', 'Öğle'], ['a', 'Akşam'], ['r', 'Ara 
 // MET değerleri: Compendium of Physical Activities (2011), yaklaşık
 const ACTS = [['Yürüyüş, sakin (4 km/s)', 3], ['Yürüyüş, normal (5 km/s)', 3.5], ['Yürüyüş, tempolu (5,5 km/s)', 4.3], ['Koşu, 8 km/s', 8.3], ['Koşu, 9,5 km/s', 9.8], ['Koşu, 11 km/s', 11], ['Bisiklet, orta tempo', 6.8], ['Bisiklet, hızlı', 8], ['Eliptik', 5], ['Yüzme, orta tempo', 5.8], ['Ağırlık, normal tempo', 3.5], ['Ağırlık, yoğun', 6], ['Devre antrenmanı / HIIT', 8], ['Futbol', 7], ['Basketbol', 6.5], ['Tenis', 7.3], ['İp atlama', 11.8], ['Pilates', 3], ['Yoga', 2.5], ['Ev temizliği', 3.3]];
 
+const VERSION = 4;
 let S, ui = { tab: 'today', d: L.dayKey(), range: 30, ex: null, tilt: 0 };
 const today = () => L.dayKey();
 const kgNow = (d = today()) => L.weightOn(S.weights, d);
@@ -57,7 +58,7 @@ const welcome = () => h`<form data-s="welcome" class="stack">
   <label class="f">Kilo (kg)<input name="kg" inputmode="decimal" required></label>
   <button class="btn wide">Başla</button>
   <button type="button" class="link" data-a="import">Yedekten geri yükle</button>
-  <p class="soft">Bilgilerin sadece bu telefonda kalır.</p></form>`;
+  <p class="soft">Bilgilerin sadece bu telefonda kalır. Sürüm ${VERSION}</p></form>`;
 
 let shown = { k: 0, tilt: 0 };
 function scaleSvg(t) {
@@ -166,7 +167,7 @@ function settingsView() {
     <div class="grid"><button class="btn" data-a="export">Yedek al</button><button class="btn quiet" data-a="import">Geri yükle</button></div></section>
   <section><div class="head"><h2>Kayıtlı yiyeceklerim</h2><button class="plus" data-a="newFood" aria-label="Yiyecek ekle">+</button></div>
     ${S.foods.map(f => h`<button class="item" data-a="editFood" data-x="${f.id}"><span class="grow">${f.n}<small>100 g: ${fmt(f.k)} kcal, ${fmt(f.p, 1)} g protein${f.items ? ', tarif' : ''}</small></span></button>`)}</section>
-  <p class="soft">Temel gıdalar: USDA SR28. Barkodlar: Open Food Facts. Aktivite: Compendium of Physical Activities. Hepsi tahmindir, tıbbi tavsiye değildir.</p>`;
+  <p class="soft">Temel gıdalar: USDA SR28. Barkodlar: Open Food Facts. Aktivite: Compendium of Physical Activities. Hepsi tahmindir, tıbbi tavsiye değildir. Sürüm ${VERSION}</p>`;
 }
 
 /* ---------- alttan açılan sayfa ---------- */
@@ -249,6 +250,9 @@ const views = {
     <button class="btn burn wide">Antrenmanı bitir</button><button type="button" class="link del" data-a="dropWorkout">Kaydetmeden sil</button></form>`; },
 
   session: st => h`${bar(st.s.name)}<p class="soft">${dateText(st.s.d)}, ${fmt(st.s.min)} dakika</p>${st.s.exs.map(e => h`<div class="item"><span class="grow">${e.name}<small>${e.sets.map(s => `${s.kg ? `${fmt(s.kg, 2)} kg × ` : ''}${fmt(s.reps)}`).join(', ')}</small></span></div>`)}<button class="link del" data-a="delSession" data-x="${st.s.id}">Bu antrenmanı sil</button>`,
+
+  restore: () => h`${bar('Yedekten geri yükle')}<div class="stack"><label class="f">Yedek dosyasını seç<input type="file" data-c="backup" style="height:auto"></label>
+    <form data-s="restore" class="stack"><label class="f">Dosya seçilmiyorsa: yedeği aç, tüm yazıyı kopyala ve buraya yapıştır<textarea name="t" rows="5" style="width:100%;font-size:1rem;padding:.5rem;margin-top:.25rem;border:1.5px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label><button class="btn food wide">Yapıştırdığımı geri yükle</button></form></div>`,
 
   confirm: st => h`${bar(st.t)}<p>${st.p}</p><div class="stack"><button class="btn food wide" data-a="yes">${st.b}</button><button class="btn quiet wide" data-a="close">Vazgeç</button></div>`,
 };
@@ -335,19 +339,7 @@ const A = {
       S.lastBackup = today(); commit(); toast('Yedek alındı');
     } catch (e) { if (e.name !== 'AbortError') toast('Yedek alınamadı, tekrar dene.'); }
   },
-  import: () => {
-    // iOS: sayfaya eklenmemiş input'un change olayı kaybolabiliyor, accept de .json dosyasını soluk gösterebiliyor
-    $('#filepick')?.remove();
-    const i = Object.assign(document.createElement('input'), { type: 'file', id: 'filepick', hidden: true });
-    document.body.append(i);
-    i.onchange = async () => {
-      let x; try { x = JSON.parse(await i.files[0].text()); } catch { /* aşağıda bildirilir */ }
-      if (!validBackup(x) || !x.profile) return toast('Bu dosya bir Terazi yedeği değil.');
-      const go = () => { S = { ...structuredClone(EMPTY), ...x }; if (sheet) closeSheet(); commit(); toast('Yedek geri yüklendi'); };
-      S.profile ? confirmSheet('Yedek geri yüklensin mi?', `Telefondaki ${S.log.length} yemek kaydının yerine yedekteki ${x.log.length} kayıt gelir.`, 'Geri yükle', go) : go();
-    };
-    i.click();
-  },
+  import: () => openSheet('restore'),
 };
 function actPreview() { const f = $('form[data-s=act]'), el = $('#actk'); if (el) el.textContent = `${fmt(L.activityKcal(ACTS[f.i.value][1], kgNow(ui.d), L.num(f.min.value) || 0))} kcal`; }
 
@@ -359,12 +351,20 @@ const I = {   // yazarken
   set: el => { S.draft.exs[el.dataset.x].sets[el.dataset.j][el.dataset.k] = el.value; saveDraftSoon(); },
 };
 
+function restore(text) {
+  let x; try { x = JSON.parse(text.trim()); } catch { return fail('Dosya okunamadı. Terazi’den aldığın .json dosyasını seçtiğinden emin ol.'); }
+  if (!validBackup(x) || !x.profile) return fail('Bu dosya bir Terazi yedeği değil.');
+  const go = () => { S = { ...structuredClone(EMPTY), ...x }; ui.tab = 'today'; ui.d = today(); closeSheet(); commit(); toast('Yedek geri yüklendi'); };
+  S.profile ? confirmSheet('Yedek geri yüklensin mi?', `Telefondaki ${S.log.length} yemek kaydının yerine yedekteki ${x.log.length} kayıt gelir.`, 'Geri yükle', go) : go();
+}
+
 const between = (v, lo, hi) => v >= lo && v <= hi;
 function readProfile(f) {
   const p = { sex: f.sex.value, birthYear: L.num(f.birthYear.value), height: L.num(f.height.value) }, age = new Date().getFullYear() - p.birthYear;
   return !between(age, 18, 100) ? 'Doğum yılını dört haneli yaz (18 yaş ve üstü).' : !between(p.height, 120, 230) ? 'Boyunu santimetre olarak yaz, örneğin 178.' : p;
 }
 const F = {   // form gönderimleri
+  restore: f => f.t.value.trim() ? restore(f.t.value) : fail('Önce yedeğin yazısını kutuya yapıştır.'),
   welcome: f => { const p = readProfile(f), kg = L.num(f.kg.value); if (typeof p === 'string') return toast(p); if (!between(kg, 30, 300)) return toast('Kilonu kg olarak yaz, örneğin 78,5.'); S.profile = { ...p, deficit: 400, protein: null }; S.weights[today()] = kg; navigator.storage?.persist?.(); commit(); },
   profile: f => { const p = readProfile(f); if (typeof p === 'string') return toast(p); const deficit = L.num(f.deficit.value), protein = f.protein.value.trim() ? L.num(f.protein.value) : null; if (!between(deficit, 0, 1000)) return toast('Açık hedefi 0 ile 1000 kcal arasında olmalı.'); if (protein !== null && !between(protein, 20, 400)) return toast('Protein hedefini gram olarak yaz.'); S.profile = { ...S.profile, ...p, deficit, protein, useCal: f.useCal.checked }; commit(); toast('Kaydedildi'); },
   amount: f => {
@@ -406,7 +406,10 @@ const F = {   // form gönderimleri
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el) A[el.dataset.a](el.dataset.x, el); });
 document.addEventListener('input', e => { const k = e.target.dataset?.i; if (k) I[k](e.target); });
-document.addEventListener('change', e => { if (e.target.dataset?.c === 'ex') { ui.ex = e.target.value; render(); } });
+document.addEventListener('change', e => { const k = e.target.dataset?.c;
+  if (k === 'ex') { ui.ex = e.target.value; render(); }
+  if (k === 'backup' && e.target.files[0]) { const r = new FileReader(); r.onload = () => restore(r.result); r.onerror = () => fail('Dosya açılamadı. Yazısını kopyalayıp aşağıya yapıştır.'); r.readAsText(e.target.files[0]); }
+});
 document.addEventListener('submit', e => { const k = e.target.dataset.s; if (k) { e.preventDefault(); F[k](e.target); } });
 // Uygulama gece açık kaldıysa yeni güne geç
 let seen = today();
