@@ -74,6 +74,7 @@ section { background:var(--paper); border-radius:20px; padding:.6rem 1rem .8rem;
 .item .grow { flex:1; min-width:0; overflow-wrap:anywhere; } .item small { display:block; color:var(--soft); font-size:.85rem; } .item .v { font:600 1rem var(--display); white-space:nowrap; }
 .plus { width:44px; height:44px; flex:none; border-radius:14px; background:var(--food-tint); color:var(--food); display:grid; place-items:center; } .plus.burn { background:var(--burn-tint); color:var(--burn); }
 .note { background:var(--burn-tint); border-radius:14px; padding:.75rem 1rem; margin:0 0 1rem; } .note.warn { background:var(--food-tint); }
+.stack > .note { margin:.9rem 0 0; }
 
 nav { position:fixed; inset:auto 0 0; display:flex; justify-content:center; background:var(--paper); border-top:1px solid var(--line); padding:.35rem .5rem calc(env(safe-area-inset-bottom) + .25rem); }
 nav button { flex:1; max-width:8.5rem; min-height:54px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; font-weight:500; font-size:.78rem; color:var(--soft); }
@@ -103,6 +104,11 @@ input[type=file] { height:auto; }
 .big input { font:700 2.2rem/1.1 var(--display); text-align:center; min-height:84px; border-radius:20px; }
 .quad { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; background:var(--field); border-radius:20px; padding:.9rem .25rem; font-size:.85rem; color:var(--soft); } .quad b { display:block; font:700 1.45rem/1.2 var(--display); color:var(--ink); }
 .quad [class]::after { content:""; display:block; width:22px; height:4px; border-radius:2px; background:var(--c); margin:.35rem auto 0; }
+/* Miktar */
+.step { display:flex; align-items:center; gap:.75rem; } .step .big { flex:1; } .step .round { width:56px; height:56px; } .step + .units { margin-top:.75rem; }
+.units { justify-content:center; } .eq { text-align:center; min-height:1.3rem; margin-top:.5rem; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+fieldset { border:0; padding:0; margin:0; } legend { font-weight:600; font-size:.95rem; padding:0; margin-bottom:.35rem; } fieldset .row { margin-bottom:.5rem; } fieldset select { flex:1.6; min-width:0; } fieldset input { flex:1; min-width:0; }
 section .quad { margin:.5rem 0; }
 video { width:100%; aspect-ratio:4/3; object-fit:cover; background:#000; border-radius:20px; }
 .sets { width:100%; border-collapse:collapse; } .sets th { text-align:left; font-weight:500; color:var(--soft); font-size:.85rem; } .sets td { padding:.2rem .4rem .2rem 0; } .sets td:first-child { width:2rem; font:700 1.05rem var(--display); }

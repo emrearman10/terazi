@@ -83,7 +83,7 @@ test('TürKomp metni: sekme, satır ve tablo biçimi', () => {
 });
 test('porsiyon önerisi sadece aynı gıdaya', () => {
   const all = [...FOODS, ...dishes];
-  assert.deepEqual(L.suggestPortion('Simit, Deneme', all), [['1 adet', 100]]); assert.equal(L.suggestPortion('Örnek Çörek', all), null); assert.equal(L.suggestPortion('', all), null);
+  assert.deepEqual(L.suggestPortion('Simit, Deneme', all), [['adet', 100]]); assert.equal(L.suggestPortion('Örnek Çörek', all), null); assert.equal(L.suggestPortion('', all), null);
 });
 test('saat verisi aktivitelerin yerine geçer, hareket payı iki kez sayılmaz', () => {
   const d = '2026-06-01', S = { profile: me, weights: { [d]: 80 }, acts: [{ d, kcal: 300 }], log: [], watch: { [d]: 500 } }, t = L.dayTotals(S, d);
@@ -96,4 +96,9 @@ test('şu ana kadar harcanan', () => {
 });
 test('panodaki kalori', () => {
   assert.equal(L.parseKcal('523,4 kcal'), 523.4); assert.equal(L.parseKcal('1.234'), 1234); assert.equal(L.parseKcal('523.456'), 523.456); assert.equal(L.parseKcal('1.234,5'), 1234.5); assert.ok(Number.isNaN(L.parseKcal('merhaba')));
+});
+test('ölçüler: geçerli, tekrarsız ve makul', () => {
+  for (const f of [...FOODS, ...FOODS_EN, ...dishes]) if (f.u) { assert.equal(new Set(f.u.map(u => u[0])).size, f.u.length, f.n); for (const [n, g] of f.u) assert.ok(n && !/^1 /.test(n) && g > 0 && g <= 1500, `${f.n} ${n} ${g}`); }
+  const g = (q, un) => [...dishes, ...FOODS].find(f => f.n === q).u.find(u => u[0] === un)[1];
+  assert.equal(g('Yumurta, haşlanmış', 'adet'), 50); assert.equal(g('Mercimek çorbası', 'kase'), 250); near(g('Zeytinyağı', 'yemek kaşığı'), 13.5); near(g('Süt, tam yağlı', 'su bardağı'), 200, 6);
 });

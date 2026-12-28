@@ -10,7 +10,7 @@ const h = (s, ...v) => new Raw(s.reduce((o, x, i) => o + x + (i < v.length ? esc
 const fmt = (n, d = 0) => (Math.round(n * 10 ** d) / 10 ** d || 0).toLocaleString('tr-TR', { maximumFractionDigits: d });
 const inp = n => n === null || n === undefined || Number.isNaN(n) ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
 const ICONS = {
-  today: 'M12 4v16M8 20h8M4 7.5l16-2M4 7.5L1.8 13h4.4zM20 5.5L17.8 11h4.4z', train: 'M7 12h10M7 7v10M4 9v6M17 7v10M20 9v6', progress: 'M4 4v16h16M8 14l3.5-4 3 2.5L20 7',
+  minus: 'M5 12h14', today: 'M12 4v16M8 20h8M4 7.5l16-2M4 7.5L1.8 13h4.4zM20 5.5L17.8 11h4.4z', train: 'M7 12h10M7 7v10M4 9v6M17 7v10M20 9v6', progress: 'M4 4v16h16M8 14l3.5-4 3 2.5L20 7',
   settings: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',
   scan: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M12 9v6M16 9v6', tag: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01', pot: 'M4 10h16v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 10h20M9 6V4M15 6V4', book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6M9 12h6',
 };
@@ -24,7 +24,7 @@ const MEALS = [['k', 'Kahvaltı'], ['o', 'Öğle'], ['a', 'Akşam'], ['r', 'Ara 
 // MET değerleri: Compendium of Physical Activities (2011), yaklaşık
 const ACTS = [['Yürüyüş, sakin (4 km/s)', 3], ['Yürüyüş, normal (5 km/s)', 3.5], ['Yürüyüş, tempolu (5,5 km/s)', 4.3], ['Koşu, 8 km/s', 8.3], ['Koşu, 9,5 km/s', 9.8], ['Koşu, 11 km/s', 11], ['Bisiklet, orta tempo', 6.8], ['Bisiklet, hızlı', 8], ['Eliptik', 5], ['Yüzme, orta tempo', 5.8], ['Ağırlık, normal tempo', 3.5], ['Ağırlık, yoğun', 6], ['Devre antrenmanı / HIIT', 8], ['Futbol', 7], ['Basketbol', 6.5], ['Tenis', 7.3], ['İp atlama', 11.8], ['Pilates', 3], ['Yoga', 2.5], ['Ev temizliği', 3.3]];
 
-const VERSION = 10;
+const VERSION = 11;
 let S, ui = { tab: 'today', d: L.dayKey(), range: 30, ex: null };
 const today = () => L.dayKey();
 const kgNow = (d = today()) => L.weightOn(S.weights, d);
@@ -94,7 +94,7 @@ function todayView() {
   <div class="meals">${MEALS.map(([m, name]) => {
     const es = log.filter(e => e.m === m), s = L.sum(es.map(e => L.scale(e, e.g))), y = S.log.some(e => e.d === L.addDays(d, -1) && e.m === m);
     return h`<section><div class="head"><h2>${name}</h2><div class="row">${es.length ? h`<span class="sum">${fmt(s.k)} kcal</span>` : ''}<button class="plus" data-a="addFood" data-x="${m}" aria-label="${name}: yemek ekle">${ico('plus')}</button></div></div>
-    ${es.map(e => { const x = L.scale(e, e.g); return h`<button class="item" data-a="editEntry" data-x="${e.id}"><span class="grow">${e.n}<small>${fmt(e.g, 1)} g, ${fmt(x.p)} g protein</small></span><span class="v">${fmt(x.k)}</span></button>`; })}
+    ${es.map(e => { const x = L.scale(e, e.g); return h`<button class="item" data-a="editEntry" data-x="${e.id}"><span class="grow">${e.n}<small>${amountText(e)}, ${fmt(x.p)} g protein</small></span><span class="v">${fmt(x.k)}</span></button>`; })}
     ${!es.length && y ? h`<button class="link" data-a="copyMeal" data-x="${m}">Önceki günün aynısını ekle</button>` : ''}</section>`; })}</div>
   <section><div class="head"><h2>Aktivite</h2><div class="row">${t.act ? h`<span class="sum">${fmt(t.act)} kcal</span>` : ''}<button class="plus burn" data-a="addAct" aria-label="Aktivite ekle">${ico('plus')}</button></div></div>
     <button class="item" data-a="watch"><span class="grow">Apple Watch / telefon<small>${watch === undefined ? 'Günün aktif kalorisini al' : 'Günün aktif kalorisi. Aşağıdakiler bunun içinde sayılır'}</small></span><span class="v gap">${watch === undefined ? 'Al' : fmt(watch)}</span></button>
@@ -174,6 +174,14 @@ function closeSheet() { closeCam(); sheet = null; $('#sheet').close(); $('#sheet
 $('#sheet').addEventListener('cancel', e => { e.preventDefault(); closeSheet(); });
 const bar = (t, back) => h`<header>${back && h`<button class="round" data-a="${back}" aria-label="Geri">${ico('back')}</button>`}<h2>${t}</h2><button class="round" data-a="close" aria-label="Kapat">${ico('close')}</button></header><p class="note warn" id="err" role="alert" hidden></p>`;
 const fail = t => { const e = $('#err'); if (!e) return toast(t); e.textContent = t; e.hidden = false; $('.sheet').scrollTop = 0; };
+// Ölçüler: f.u = [[ad, gram]]. Kayıt her zaman gramı tutar, q ve un sadece nasıl girildiğini hatırlar.
+const UNITS = { adet: 0, dilim: 0, porsiyon: 0, paket: 0, kutu: 0, 'ölçek': 0, 'avuç': 30, kase: 250, 'kepçe': 125, 'su bardağı': 200, 'çay bardağı': 100, 'yemek kaşığı': 15, 'tatlı kaşığı': 5, 'çay kaşığı': 2.5 };
+const unitsOf = f => (f.u || []).map(([n, g]) => [n.replace(/^1 /, ''), g]);
+const amountText = e => e.un && e.un !== 'g' ? `${fmt(e.q, 2)} ${e.un} (${fmt(e.g, 1)} g)` : `${fmt(e.g, 1)} g`;
+const gramsOf = st => (st.q || 0) * (st.un === 'g' ? 1 : unitsOf(st.f).find(([n]) => n === st.un)[1]);
+const eqText = st => st.un === 'g' ? '' : `yaklaşık ${fmt(gramsOf(st), 1)} g`;
+const unitRows = u => h`<fieldset><legend>Ölçüler (isteğe bağlı)</legend>${[0, 1, 2].map(i => { const [n, g] = unitsOf({ u })[i] || []; return h`<div class="row"><span>1</span><select name="un${i}" data-c="unitname" aria-label="${i + 1}. ölçü"><option value="">Seç</option>${[...new Set([...Object.keys(UNITS), ...(n ? [n] : [])])].map(k => h`<option ${k === n && 'selected'}>${k}</option>`)}</select><span>=</span><input name="ug${i}" inputmode="decimal" value="${inp(g)}" aria-label="${i + 1}. ölçü kaç gram"><span>g</span></div>`; })}<p class="soft">Kase, bardak ve kaşığın gramı su içindir. Yoğun ya da hafif yiyeceklerde bir kez tartıp düzelt.</p></fieldset>`;
+const readUnits = f => { const u = []; for (const i of [0, 1, 2]) { const n = f[`un${i}`].value, g = L.num(f[`ug${i}`].value); if (n && !between(g, .1, 5000)) return `1 ${n} kaç gram? Gramını yaz ya da ölçüyü “Seç” yap.`; if (n && !u.some(x => x[0] === n)) u.push([n, g]); } return u.length ? u : undefined; };
 const quad = x => h`<div class="quad" id="quad"><div><b>${fmt(x.k)}</b>kcal</div><div class="prot"><b>${fmt(x.p, 1)}</b>g protein</div><div class="carb"><b>${fmt(x.c, 1)}</b>g karb.</div><div class="fat"><b>${fmt(x.f, 1)}</b>g yağ</div></div>`;
 let dishes = [], extra = [];   // ev yemekleri ve İngilizce geniş liste, açılıştan sonra gelir
 let byId = new Map(FOODS.map(f => [f.id, f]));
@@ -188,18 +196,18 @@ async function loadLists() {
 
 function frequent() {
   const m = new Map();
-  for (const e of S.log.slice(-400)) { const x = m.get(e.fid) || { c: 0 }; x.c++; x.g = e.g; m.set(e.fid, x); }
+  for (const e of S.log.slice(-400)) { const x = m.get(e.fid) || { c: 0 }; x.c++; x.last = e; m.set(e.fid, x); }
   return [...m].map(([id, x]) => ({ f: foodById(id), ...x })).filter(x => x.f).sort((a, b) => b.c - a.c).slice(0, 25);
 }
-const foodRow = (f, g, q) => {
+const foodRow = (f, last, q) => {
   const en = q && f.e && !L.searchFoods([{ n: f.n }], q).length;   // İngilizce adından bulunduysa onu da göster
-  return h`<div class="item"><button class="grow" style="text-align:left;min-height:44px" data-a="pick" data-x="${f.id}">${f.n}<small>${en ? h`${f.e}<br>` : ''}100 g: ${fmt(f.k)} kcal, ${fmt(f.p, 1)} g protein${f.dish ? ', yaklaşık ev tarifi' : f.items ? ', senin tarifin' : f.src ? `, ${f.src}` : ''}</small></button>${g ? h`<button class="chip" data-a="quick" data-x="${f.id}" data-g="${g}" aria-label="${f.n}, ${fmt(g, 1)} gram ekle">+ ${fmt(g, 1)} g</button>` : ''}</div>`;
+  return h`<div class="item"><button class="grow" style="text-align:left;min-height:44px" data-a="pick" data-x="${f.id}">${f.n}<small>${en ? h`${f.e}<br>` : ''}100 g: ${fmt(f.k)} kcal, ${fmt(f.p, 1)} g protein${f.dish ? ', yaklaşık ev tarifi' : f.items ? ', senin tarifin' : f.src ? `, ${f.src}` : ''}</small></button>${last ? h`<button class="chip" data-a="quick" data-x="${f.id}" aria-label="${f.n}, ${amountText(last)} ekle">+ ${last.un && last.un !== 'g' ? `${fmt(last.q, 2)} ${last.un}` : `${fmt(last.g, 1)} g`}</button>` : ''}</div>`;
 };
 function results(st) {
   const q = (st.q || '').trim();
   if (!q) {
     const list = st.recipe ? [] : frequent();
-    return list.length ? h`<h3>Sık yediklerin</h3>${list.map(({ f, g }) => foodRow(f, g))}` : h`<p class="soft">Adını Türkçe ya da İngilizce yaz. ${st.recipe ? '' : 'Sık yediklerin sonra burada çıkar.'}</p>`;
+    return list.length ? h`<h3>Sık yediklerin</h3>${list.map(({ f, last }) => foodRow(f, last))}` : h`<p class="soft">Adını Türkçe ya da İngilizce yaz. ${st.recipe ? '' : 'Sık yediklerin sonra burada çıkar.'}</p>`;
   }
   const own = L.searchFoods(S.foods, q), main = L.searchFoods([...dishes, ...FOODS], q), more = L.searchFoods(extra, q);
   if (!own.length && !main.length && !more.length) return h`<p>“${q}” bulunamadı. Paketliyse barkodunu okut, değilse etiketinden kendin ekle.</p>`;
@@ -216,18 +224,22 @@ const views = {
     <div id="results">${results(st)}</div>`,
 
   amount: st => h`${bar(st.f.n, st.entry ? '' : 'backFood')}<form data-s="amount" class="stack">
-    <label class="f big"><span class="soft">Gram (sıvılarda ml)</span><input name="g" data-i="grams" inputmode="decimal" value="${inp(st.g)}" autocomplete="off" required></label>
-    ${st.f.u && h`<div class="chips">${st.f.u.map(([n, g]) => h`<button type="button" class="chip" data-a="unit" data-x="${g}">${n}, yaklaşık ${fmt(g, 1)} g</button>`)}</div>`}
-    ${quad(L.scale(st.f, st.g || 0))}
+    <div class="step"><button type="button" class="round" data-a="step" data-x="-1" aria-label="Azalt">${ico('minus')}</button>
+      <label class="f big"><span class="sr">Miktar</span><input name="q" data-i="qty" inputmode="decimal" value="${inp(st.q)}" autocomplete="off" required></label>
+      <button type="button" class="round" data-a="step" data-x="1" aria-label="Artır">${ico('plus')}</button></div>
+    <div class="chips units" role="group" aria-label="Ölçü">${[...unitsOf(st.f).map(([n]) => n), 'g'].map(n => h`<button type="button" class="chip" data-a="unit" data-x="${n}" aria-pressed="${st.un === n}">${n === 'g' ? 'gram' : n}</button>`)}</div>
+    <p class="soft eq" id="eq">${eqText(st)}</p>
+    ${quad(L.scale(st.f, gramsOf(st)))}
     ${st.f.dish && h`<p class="note">Tipik bir ev tarifinden hesaplandı, yağ ve malzeme miktarı seninkinden farklı olabilir. ${st.f.note}${!st.recipe && h`<br><button type="button" class="link" data-a="ownDish">Tarifi gör, kendime göre düzelt</button>`}</p>`}
     ${st.entry && h`<label class="f">Öğün<select name="m">${MEALS.map(([k, n]) => h`<option value="${k}" ${k === st.entry.m && 'selected'}>${n}</option>`)}</select></label>`}
     <button class="btn food wide">${st.entry ? 'Kaydet' : 'Ekle'}</button>
+    ${!st.entry && !st.recipe && S.foods.includes(st.f) && h`<button type="button" class="link" data-a="editFood" data-x="${st.f.id}">Bu yiyeceğin ölçülerini düzenle</button>`}
     ${st.entry && h`<button type="button" class="link del" data-a="delEntry" data-x="${st.entry.id}">Bu kaydı sil</button>`}</form>`,
 
   foodForm: st => h`${bar(st.f.id ? 'Yiyeceği düzenle' : 'Etiketten ekle', st.m || st.recipe ? 'backFood' : '')}${st.info && h`<p class="note">${st.info}</p>`}<form data-s="food" class="stack">
     <label class="f">Ad<input name="n" value="${st.f.n}" required></label><p class="soft">Etiketteki 100 g (ya da 100 ml) değerlerini yaz.</p>
     <div class="grid">${[['k', 'Kalori (kcal)'], ['p', 'Protein (g)'], ['c', 'Karbonhidrat (g)'], ['f', 'Yağ (g)']].map(([k, n]) => h`<label class="f">${n}<input name="${k}" inputmode="decimal" value="${inp(st.f[k])}" autocomplete="off" required></label>`)}</div>
-    <label class="f">Bir porsiyon kaç gram? (isteğe bağlı)<input name="u" inputmode="decimal" value="${inp(st.f.u?.[0]?.[1])}"></label>${st.f.u && !st.f.id && h`<p class="soft">Önerilen: ${st.f.u[0][0]}, ${fmt(st.f.u[0][1], 1)} g. Tartabiliyorsan kendi ağırlığını yaz.</p>`}
+    ${unitRows(st.f.u)}
     <button class="btn food wide">Kaydet</button>${st.f.id && h`<button type="button" class="link del" data-a="delFood" data-x="${st.f.id}">Listemden sil</button>`}</form>`,
 
   recipe: st => h`${bar(st.r.id ? 'Tarifi düzenle' : 'Tarif oluştur', st.m ? 'backFood' : '')}<form data-s="recipe" class="stack">
@@ -235,7 +247,7 @@ const views = {
     <div class="head"><h3>Malzemeler</h3><button type="button" class="plus" data-a="addIng" aria-label="Malzeme ekle">${ico('plus')}</button></div>
     ${st.r.items.length ? st.r.items.map((x, i) => h`<div class="row"><span class="grow">${x.n}</span><input style="width:6rem" inputmode="decimal" data-i="ing" data-x="${i}" value="${inp(x.g)}" aria-label="${x.n}, gram"> g <button type="button" class="link del" data-a="delIng" data-x="${i}" aria-label="${x.n} malzemesini çıkar">Çıkar</button></div>`) : h`<p class="soft">Yağı da ekle, en çok unutulan malzeme odur.</p>`}
     <label class="f">Pişmiş toplam ağırlık (g)<input name="cooked" data-i="cooked" inputmode="decimal" value="${inp(st.r.cooked)}" required></label>
-    <p class="soft">Yemeği tencereyle tart, boş tencerenin ağırlığını çıkar.</p>
+    <p class="soft">Yemeği tencereyle tart, boş tencerenin ağırlığını çıkar.</p>${unitRows(st.r.u)}
     <button class="btn food wide">Tarifi kaydet</button>${st.r.id && h`<button type="button" class="link del" data-a="delFood" data-x="${st.r.id}">Tarifi sil</button>`}</form>`,
 
   turkomp: () => h`${bar('TürKomp’tan ekle', 'backFood')}<form data-s="turkomp" class="stack">
@@ -320,8 +332,16 @@ async function lookup(code) {
 }
 
 /* ---------- eylemler ---------- */
-const pick = (f, ctx) => openSheet('amount', { ...ctx, f, g: S.log.findLast?.(e => e.fid === f.id)?.g ?? f.u?.[0]?.[1] ?? 100 });
-const entry = (f, g, m) => ({ id: uid(), d: ui.d, m, fid: f.id, n: f.n, g, k: f.k, p: f.p, c: f.c, f: f.f });
+const keepUnits = () => { const f = $('form[data-s=recipe]'); sheet.st.r.u = [0, 1, 2].map(i => [f[`un${i}`].value, L.num(f[`ug${i}`].value)]).filter(([n]) => n); };
+const lastEntry = id => S.log.slice().reverse().find(e => e.fid === id);
+// Son kullanılan ölçüyle, yoksa gıdanın ilk ölçüsüyle açılır; ette tahmin yanıltıcı olduğu için gramla
+function startAmount(f, last) {
+  const u = unitsOf(f);
+  if (last) return last.un && u.some(([n]) => n === last.un) ? { q: last.q, un: last.un } : { q: last.g, un: 'g' };
+  return u.length && u[0][0] !== 'avuç içi kadar' ? { q: 1, un: u[0][0] } : { q: 100, un: 'g' };
+}
+const pick = (f, ctx) => openSheet('amount', { ...ctx, f, ...startAmount(f, lastEntry(f.id)) });
+const entry = (f, { g, q, un }, m) => ({ id: uid(), d: ui.d, m, fid: f.id, n: f.n, g, q, un, k: f.k, p: f.p, c: f.c, f: f.f });
 const back = st => openSheet('food', { m: st.m, recipe: st.recipe, q: st.q });
 const saveDraftSoon = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => { const c = structuredClone(S); saving = saving.then(() => save(c)).catch(console.error); }, 400); }; })();
 
@@ -333,17 +353,22 @@ const A = {
   range: x => { ui.range = +x; render(); },
   addFood: m => openSheet('food', { m, q: '' }), backFood: () => back(sheet.st), backRecipe: () => openSheet('recipe', { m: sheet.st.m, r: sheet.st.recipe }),
   pick: id => pick(foodById(id), sheet.st),
-  quick: (id, el) => { const f = foodById(id); S.log.push(entry(f, +el.dataset.g, sheet.st.m)); closeSheet(); commit(); toast(`${f.n} eklendi`); },
-  unit: g => { const i = $('[name=g]'), cur = L.num(i.value); i.value = inp(sheet.st.unit === g ? cur + +g : +g); sheet.st.unit = g; $('#quad').outerHTML = quad(L.scale(sheet.st.f, L.num(i.value))); },
-  editEntry: id => { const e = S.log.find(x => x.id === id); openSheet('amount', { entry: e, f: { ...e, u: foodById(e.fid)?.u }, g: e.g }); },
+  quick: id => { const f = foodById(id), e = lastEntry(id); S.log.push(entry(f, e, sheet.st.m)); closeSheet(); commit(); toast(`${f.n} eklendi`); },
+  unit: n => { const st = sheet.st; st.q = n === 'g' ? Math.round(gramsOf(st)) || 100 : n === st.un ? st.q : 1; st.un = n; drawSheet(); },
+  step: x => { const st = sheet.st, by = st.un === 'g' ? 10 : 1, q = st.q || 0; st.q = +x > 0 ? (q < by ? by : q + by) : q > by ? Math.max(by, q - by) : st.un === 'g' ? Math.max(1, q - 1) : q > .5 ? .5 : q; drawSheet(); },
+  editEntry: id => {
+    const e = S.log.find(x => x.id === id), u = unitsOf(foodById(e.fid) || {}).filter(([n]) => n !== e.un);
+    if (e.un && e.un !== 'g') u.unshift([e.un, e.g / e.q]);   // kaydedildiği günkü gramıyla
+    openSheet('amount', { entry: e, f: { ...e, u }, q: e.un ? e.q : e.g, un: e.un || 'g' });
+  },
   delEntry: id => { S.log = S.log.filter(e => e.id !== id); closeSheet(); commit(); toast('Kayıt silindi'); },
   copyMeal: m => { S.log.push(...S.log.filter(e => e.d === L.addDays(ui.d, -1) && e.m === m).map(e => ({ ...e, id: uid(), d: ui.d }))); commit(); },
   newFood: () => openSheet('foodForm', { m: sheet?.st.m, recipe: sheet?.st.recipe, f: { n: sheet?.st.q || '' } }),
   editFood: id => { const f = S.foods.find(x => x.id === id); f.items ? openSheet('recipe', { r: structuredClone(f) }) : openSheet('foodForm', { f }); },
   delFood: id => { S.foods = S.foods.filter(f => f.id !== id); closeSheet(); commit(); toast('Silindi. Eski kayıtların duruyor.'); },
   newRecipe: () => openSheet('recipe', { m: sheet.st.m, r: { n: sheet.st.q || '', items: [] } }),
-  ownDish: () => { const { f, m } = sheet.st; openSheet('recipe', { m, r: { n: `${f.n} (benim)`, items: structuredClone(f.items), cooked: f.cooked } }); },
-  addIng: () => openSheet('food', { m: sheet.st.m, recipe: sheet.st.r, q: '' }), delIng: i => { sheet.st.r.items.splice(i, 1); drawSheet(); },
+  ownDish: () => { const { f, m } = sheet.st; openSheet('recipe', { m, r: { n: `${f.n} (benim)`, items: structuredClone(f.items), cooked: f.cooked, u: unitsOf(f).slice(0, 3) } }); },
+  addIng: () => { keepUnits(); openSheet('food', { m: sheet.st.m, recipe: sheet.st.r, q: '' }); }, delIng: i => { keepUnits(); sheet.st.r.items.splice(i, 1); drawSheet(); },
   turkomp: () => openSheet('turkomp', { m: sheet.st.m, recipe: sheet.st.recipe, q: sheet.st.q }),
   scan: () => { openSheet('scan', sheet.st); startScan(); },
   addAct: () => { openSheet('act', { mode: 'met' }); actPreview(); },
@@ -383,7 +408,7 @@ function actPreview() { const f = $('form[data-s=act]'), el = $('#actk'); if (el
 
 const I = {   // yazarken
   search: el => { sheet.st.q = el.value; $('#results').innerHTML = results(sheet.st); },
-  grams: el => { sheet.st.unit = null; $('#quad').outerHTML = quad(L.scale(sheet.st.f, L.num(el.value) || 0)); },
+  qty: el => { const st = sheet.st; st.q = L.num(el.value) || 0; $('#quad').outerHTML = quad(L.scale(st.f, gramsOf(st))); $('#eq').textContent = eqText(st); },
   rname: el => { sheet.st.r.n = el.value; }, cooked: el => { sheet.st.r.cooked = L.num(el.value); }, ing: el => { sheet.st.r.items[el.dataset.x].g = L.num(el.value); },
   act: actPreview, pname: el => { sheet.st.x.name = el.value; }, ex: el => { sheet.st.x.exs[el.dataset.x][el.dataset.k] = el.value; },
   set: el => { S.draft.exs[el.dataset.x].sets[el.dataset.j][el.dataset.k] = el.value; saveDraftSoon(); },
@@ -406,9 +431,9 @@ const F = {   // form gönderimleri
   welcome: f => { const p = readProfile(f), kg = L.num(f.kg.value); if (typeof p === 'string') return toast(p); if (!between(kg, 30, 300)) return toast('Kilonu kg olarak yaz, örneğin 78,5.'); S.profile = { ...p, deficit: 400, protein: null }; S.weights[today()] = kg; navigator.storage?.persist?.(); commit(); },
   profile: f => { const p = readProfile(f); if (typeof p === 'string') return toast(p); const deficit = L.num(f.deficit.value), protein = f.protein.value.trim() ? L.num(f.protein.value) : null; if (!between(deficit, 0, 1000)) return toast('Açık hedefi 0 ile 1000 kcal arasında olmalı.'); if (protein !== null && !between(protein, 20, 400)) return toast('Protein hedefini gram olarak yaz.'); S.profile = { ...S.profile, ...p, deficit, protein, useCal: f.useCal.checked }; commit(); toast('Kaydedildi'); },
   amount: f => {
-    const g = L.num(f.g.value), st = sheet.st; if (!between(g, .1, 5000)) return fail('Miktarı gram olarak yaz.');
+    const st = sheet.st, q = L.num(f.q.value); st.q = q; const g = gramsOf(st), un = st.un; if (!between(g, .1, 5000)) return fail('Miktarı rakamla yaz, örneğin 2 ya da 0,5.');
     if (st.recipe) { const { n, k, p, c, f: fat } = st.f; st.recipe.items.push({ n, k, p, c, f: fat, g }); return openSheet('recipe', { m: st.m, r: st.recipe }); }
-    if (st.entry) Object.assign(st.entry, { g, m: f.m.value }); else S.log.push(entry(st.f, g, st.m));
+    if (st.entry) Object.assign(st.entry, { g, q, un, m: f.m.value }); else S.log.push(entry(st.f, { g, q, un }, st.m));
     closeSheet(); commit(); toast(st.entry ? 'Kaydedildi' : `${st.f.n} eklendi`);
   },
   food: f => {
@@ -416,19 +441,20 @@ const F = {   // form gönderimleri
     if (!x.n) return fail('Bir ad yaz.'); if (!'kpcf'.split('').every(k => between(x[k], 0, k === 'k' ? 902 : 100))) return fail('Değerler 100 g içindir: kalori en çok 902, diğerleri en çok 100 olabilir. Yoksa 0 yaz.');
     if (x.p + x.c + x.f > 101) return fail('Protein, karbonhidrat ve yağ toplamı 100 gramı geçiyor. Etiketi tekrar kontrol et.');
     const calc = L.labelMismatch(x); if (calc !== null && st.warned !== JSON.stringify(x)) { st.warned = JSON.stringify(x); return fail(`Bu makrolar yaklaşık ${fmt(calc)} kcal eder, sen ${fmt(x.k)} yazdın. Etiket gerçekten böyleyse tekrar Kaydet’e bas.`); }
-    const u = L.num(f.u.value); x.u = u > 0 ? [[st.f.u?.[0]?.[1] === u ? st.f.u[0][0] : '1 porsiyon', u]] : undefined; if (st.f.src) x.src = st.f.src; if (st.f.code) x.code = st.f.code;
+    const u = readUnits(f); if (typeof u === 'string') return fail(u); x.u = u; if (st.f.src) x.src = st.f.src; if (st.f.code) x.code = st.f.code;
     let food; if (st.f.id) food = Object.assign(S.foods.find(y => y.id === st.f.id), x); else S.foods.push(food = { id: uid(), ...x });
     commit(); st.m || st.recipe ? pick(food, { m: st.m, recipe: st.recipe }) : (closeSheet(), toast('Kaydedildi'));
   },
   turkomp: f => {
     const x = L.parseTurkomp(f.t.value); if (!x) return fail('Değerler bulunamadı. Gıdanın kendi sayfasını aç, Enerji, Protein, Yağ ve Karbonhidrat satırları seçili olacak şekilde kopyala.');
     const { m, recipe } = sheet.st, u = L.suggestPortion(x.n, [...FOODS, ...dishes]);
-    openSheet('foodForm', { m, recipe, f: { ...x, src: 'TürKomp', ...(u && { u }) }, info: 'TürKomp’tan alındı, 100 g değerleri. Adını ve porsiyonunu istersen değiştir.' });
+    openSheet('foodForm', { m, recipe, f: { ...x, src: 'TürKomp', ...(u && { u }) }, info: 'TürKomp’tan alındı, 100 g değerleri. Adını ve ölçülerini istersen değiştir.' });
   },
-  recipe: () => {
+  recipe: f => {
     const { r, m } = sheet.st; if (!r.items.length) return fail('En az bir malzeme ekle.'); if (!r.items.every(i => i.g > 0)) return fail('Her malzemenin gramını yaz.'); if (!(r.cooked > 0)) return fail('Pişmiş toplam ağırlığı yaz.');
     const per = L.recipePer100(r.items, r.cooked); if (per.k > 902) return fail('Pişmiş ağırlık malzemelere göre çok düşük. Tartıyı kontrol et.');
-    const food = { ...r, ...per, n: r.n.trim(), id: r.id || uid() }; S.foods = [...S.foods.filter(f => f.id !== food.id), food]; commit(); m ? pick(food, { m }) : (closeSheet(), toast('Tarif kaydedildi'));
+    const u = readUnits(f); if (typeof u === 'string') return fail(u);
+    const food = { ...r, ...per, u, n: r.n.trim(), id: r.id || uid() }; S.foods = [...S.foods.filter(f => f.id !== food.id), food]; commit(); m ? pick(food, { m }) : (closeSheet(), toast('Tarif kaydedildi'));
   },
   code: f => { const c = f.code.value.replace(/\s/g, ''); L.eanValid(c) ? lookup(c) : fail('Numara hatalı görünüyor. Barkodun altındaki 8 ya da 13 haneyi yaz.'); },
   act: f => {
@@ -452,6 +478,7 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-a]'
 document.addEventListener('input', e => { const k = e.target.dataset?.i; if (k) I[k](e.target); });
 document.addEventListener('change', e => { const k = e.target.dataset?.c;
   if (k === 'ex') { ui.ex = e.target.value; render(); }
+  if (k === 'unitname') { const g = e.target.parentElement.querySelector('input'); if (!g.value && UNITS[e.target.value]) g.value = inp(UNITS[e.target.value]); }
   if (k === 'backup' && e.target.files[0]) { const r = new FileReader(); r.onload = () => restore(r.result); r.onerror = () => fail('Dosya açılamadı. Yazısını kopyalayıp aşağıya yapıştır.'); r.readAsText(e.target.files[0]); }
 });
 document.addEventListener('submit', e => { const k = e.target.dataset.s; if (k) { e.preventDefault(); F[k](e.target); } });
