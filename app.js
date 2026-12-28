@@ -24,8 +24,8 @@ const MEALS = [['k', 'Kahvaltı'], ['o', 'Öğle'], ['a', 'Akşam'], ['r', 'Ara 
 // MET değerleri: Compendium of Physical Activities (2011), yaklaşık
 const ACTS = [['Yürüyüş, sakin (4 km/s)', 3], ['Yürüyüş, normal (5 km/s)', 3.5], ['Yürüyüş, tempolu (5,5 km/s)', 4.3], ['Koşu, 8 km/s', 8.3], ['Koşu, 9,5 km/s', 9.8], ['Koşu, 11 km/s', 11], ['Bisiklet, orta tempo', 6.8], ['Bisiklet, hızlı', 8], ['Eliptik', 5], ['Yüzme, orta tempo', 5.8], ['Ağırlık, normal tempo', 3.5], ['Ağırlık, yoğun', 6], ['Devre antrenmanı / HIIT', 8], ['Futbol', 7], ['Basketbol', 6.5], ['Tenis', 7.3], ['İp atlama', 11.8], ['Pilates', 3], ['Yoga', 2.5], ['Ev temizliği', 3.3]];
 
-const VERSION = 8;
-let S, ui = { tab: 'today', d: L.dayKey(), range: 30, ex: null, tilt: 0 };
+const VERSION = 10;
+let S, ui = { tab: 'today', d: L.dayKey(), range: 30, ex: null };
 const today = () => L.dayKey();
 const kgNow = (d = today()) => L.weightOn(S.weights, d);
 let calCache = null;
@@ -48,7 +48,6 @@ function render() {
   $('#nav').style.display = '';
   $('#nav').innerHTML = h`${[['today', 'Bugün'], ['train', 'Antrenman'], ['progress', 'İlerleme'], ['settings', 'Ayarlar']].map(([k, n]) => h`<button data-a="tab" data-x="${k}" ${ui.tab === k ? new Raw('aria-current="page"') : ''}><span>${ico(k)}</span>${n}</button>`)}`;
   $('#app').innerHTML = { today: todayView, train: trainView, progress: progressView, settings: settingsView }[ui.tab]();
-  if (ui.tab === 'today') tiltScale();
 }
 
 const profileFields = p => h`
@@ -58,7 +57,7 @@ const profileFields = p => h`
     <label class="f">Boy (cm)<input name="height" inputmode="decimal" value="${inp(p.height)}" required></label>
   </div>`;
 const welcome = () => h`<form data-s="welcome" class="stack">
-  <h1>Terazi</h1>
+  <h1>Kalorimatik</h1>
   <p>Yediğini ve yaktığını tartar, gün sonundaki kalori açığını gösterir. Başlamak için dört bilgi yeter.</p>
   ${profileFields({ sex: 'm' })}
   <label class="f">Kilo (kg)<input name="kg" inputmode="decimal" required></label>
@@ -66,47 +65,30 @@ const welcome = () => h`<form data-s="welcome" class="stack">
   <button type="button" class="link" data-a="import">Yedekten geri yükle</button>
   <p class="soft">Bilgilerin sadece bu telefonda kalır. Sürüm ${VERSION}</p></form>`;
 
-let shown = { k: 0, tilt: 0 };
-function scaleSvg(t) {
-  const pan = (x, cls, n, l, fill) => h`<g class="pan ${cls}"><path class="cord" d="M${x} 30L${x - 71} 128M${x} 30L${x + 71} 128"/><path d="M${x - 72} 128h144a72 34 0 0 1-144 0z" fill="var(${fill})"/><text class="n" x="${x}" y="102">${n}</text><text class="l" x="${x}" y="120">${l}</text></g>`;
-  return h`<svg class="scale" viewBox="0 0 360 200" role="img" aria-label="Yediğin ${fmt(t.k)}, yaktığın ${fmt(t.burn)} kilokalori">
-    <path class="metal" d="M180 30V190M140 190h80"/>
-    ${pan(80, 'l', fmt(t.k), 'yediğin', '--hero-food')}${pan(280, 'r', fmt(t.burn), 'yaktığın', '--hero-burn')}
-    <path class="metal beam" d="M80 30H280"/><circle cx="180" cy="30" r="8" fill="var(--hero-ink)"/></svg>`;
-}
-function tiltScale() {
-  const set = a => {
-    const dy = 100 * Math.sin(a * Math.PI / 180);
-    if (!$('.scale')) return;
-    $('.scale .beam').style.transform = `rotate(${a}deg)`;
-    $('.scale .pan.l').style.transform = `translateY(${-dy}px)`; $('.scale .pan.r').style.transform = `translateY(${dy}px)`;
-  };
-  set(shown.tilt); $('.scale').getBoundingClientRect(); set(ui.tilt); shown.tilt = ui.tilt;
-}
-
 function todayView() {
   const d = ui.d, t = L.dayTotals(S, d, factor()), now = today(), p = S.profile, isToday = d === now;
-  ui.tilt = Math.max(-1, Math.min(1, t.gap / (t.burn * 0.6))) * 9;
-  const room = t.gap - p.deficit;
   const goalP = p.protein ?? 1.6 * kgNow(d);
   // Kalori hedefinin %30'u yağ, proteinden kalanı karbonhidrat
-  const goalK = Math.max(0, t.burn - p.deficit), goalF = goalK * 0.3 / 9, goalC = Math.max(0, (goalK - goalP * 4 - goalF * 9) / 4);
+  const goalK = Math.max(0, t.burn - p.deficit), left = goalK - t.k, n = isToday ? L.soFar(t, L.dayPart(new Date())) : t, watch = L.watchOn(S, d), goalF = goalK * 0.3 / 9, goalC = Math.max(0, (goalK - goalP * 4 - goalF * 9) / 4);
   const macro = (cls, n, v, goal) => h`<div class="m ${cls}"><div class="t">${n}</div><div class="a"><b>${fmt(v)}</b> / ${fmt(goal)} g</div><div class="bar"><i style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></i></div></div>`;
   const acts = S.acts.filter(a => a.d === d), log = S.log.filter(e => e.d === d);
   const plan = S.program.filter(x => x.wd.includes(weekday(d)) && !S.sessions.some(s => s.d === d && s.pid === x.id));
   const monday = L.addDays(d, -weekday(d));
   const week = WD.map((name, i) => {
-    const k = L.addDays(monday, i), x = k <= now && S.log.some(e => e.d === k) ? L.dayTotals(S, k, factor()) : null;
+    const k = L.addDays(monday, i), x = k < now && S.log.some(e => e.d === k) ? L.dayTotals(S, k, factor()) : null;
     const state = x ? (x.gap >= 0 ? 'açık' : 'fazla') : 'kayıt yok';
     return h`<button data-a="goDay" data-x="${k}" ${k > now && 'disabled'} ${k === d ? new Raw('aria-current="date"') : ''} aria-label="${dateText(k)}, ${state}">${name}<b>${L.toDate(k).getDate()}</b><i class="${x ? (x.gap >= 0 ? 'g' : 'o') : ''}"></i></button>`;
   });
   return h`<div class="top"><div class="day"><h1>${isToday ? 'Bugün' : d === L.addDays(now, -1) ? 'Dün' : dateText(d, { day: 'numeric', month: 'long' })}</h1><span class="soft">${dateText(d)}</span></div>
     <div class="row"><button class="round" data-a="day" data-x="-1" aria-label="Önceki gün">${ico('back')}</button><button class="round" data-a="day" data-x="1" aria-label="Sonraki gün" ${isToday && 'disabled'}>${ico('next')}</button></div></div>
   <div class="week">${week}</div>
-  <div class="hero">${scaleSvg(t)}
-    <div class="verdict">${log.length ? h`<strong class="${t.gap >= 0 ? 'gap' : 'over'}">${fmt(Math.abs(t.gap))} kcal ${t.gap >= 0 ? 'açık' : 'fazla'}</strong><span>${isToday ? 'Günü böyle bitirirsen' : 'Günün sonucu'}</span>`
-      : h`<strong>Terazi boş</strong><span>${isToday ? 'İlk öğününü ekleyince açığını burada görürsün.' : 'Bu gün için yemek kaydı yok.'}</span>`}</div>
-    ${isToday && log.length ? h`<div class="room">${room >= 0 ? h`<b>${fmt(room)} kcal</b> daha yiyebilirsin` : h`Hedefini <b>${fmt(-room)} kcal</b> geçtin`}<div class="verdict" style="margin:0"><span>Hedefin günde ${fmt(p.deficit)} kcal açık</span></div></div>` : ''}</div>
+  <div class="hero">
+    <div class="goal"><span>${isToday ? 'Bugün alman gereken' : 'O gün alman gereken'}</span><strong>${fmt(goalK)} <small>kcal</small></strong>
+      <div class="bar"><i class="${left < 0 ? 'full' : ''}" style="width:${goalK ? Math.min(100, t.k / goalK * 100) : 0}%"></i></div>
+      <span>${left >= 0 ? h`<b>${fmt(left)} kcal</b> ${isToday ? 'daha yiyebilirsin' : 'altında kaldın'}` : h`Hedefini <b>${fmt(-left)} kcal</b> geçtin`}</span></div>
+    <dl><div><dt>Aldığın</dt><dd class="eat">${fmt(t.k)} <small>kcal</small></dd></div>
+      <div><dt>Harcadığın<small>Vücudun ${fmt(n.base)} + aktivite ${fmt(t.act)}</small></dt><dd class="out">${fmt(n.burn)} <small>kcal</small></dd></div>
+      <div class="net"><dt>${n.gap >= 0 ? 'Kalori açığın' : 'Kalori fazlan'}<small>${isToday ? `Şu ana kadar. Başka yemezsen gün sonunda ${fmt(Math.abs(t.gap))} ${t.gap >= 0 ? 'açık' : 'fazla'}` : log.length ? 'Günün sonucu' : 'Bu gün için yemek kaydı yok'}</small></dt><dd>${fmt(Math.abs(n.gap))} <small>kcal</small></dd></div></dl></div>
   ${needBackup() && h`<div class="note warn">Son yedeğin üzerinden iki haftadan fazla geçti. <button class="link" data-a="export">Yedek al</button></div>`}
   <div class="label">${macro('prot', 'Protein', t.p, goalP)}${macro('carb', 'Karbonhidrat', t.c, goalC)}${macro('fat', 'Yağ', t.f, goalF)}</div>
   <div class="meals">${MEALS.map(([m, name]) => {
@@ -114,10 +96,11 @@ function todayView() {
     return h`<section><div class="head"><h2>${name}</h2><div class="row">${es.length ? h`<span class="sum">${fmt(s.k)} kcal</span>` : ''}<button class="plus" data-a="addFood" data-x="${m}" aria-label="${name}: yemek ekle">${ico('plus')}</button></div></div>
     ${es.map(e => { const x = L.scale(e, e.g); return h`<button class="item" data-a="editEntry" data-x="${e.id}"><span class="grow">${e.n}<small>${fmt(e.g, 1)} g, ${fmt(x.p)} g protein</small></span><span class="v">${fmt(x.k)}</span></button>`; })}
     ${!es.length && y ? h`<button class="link" data-a="copyMeal" data-x="${m}">Önceki günün aynısını ekle</button>` : ''}</section>`; })}</div>
-  <section><div class="head"><h2>Aktivite</h2><div class="row">${acts.length ? h`<span class="sum">${fmt(t.act)} kcal</span>` : ''}<button class="plus burn" data-a="addAct" aria-label="Aktivite ekle">${ico('plus')}</button></div></div>
+  <section><div class="head"><h2>Aktivite</h2><div class="row">${t.act ? h`<span class="sum">${fmt(t.act)} kcal</span>` : ''}<button class="plus burn" data-a="addAct" aria-label="Aktivite ekle">${ico('plus')}</button></div></div>
+    <button class="item" data-a="watch"><span class="grow">Apple Watch / telefon<small>${watch === undefined ? 'Günün aktif kalorisini al' : 'Günün aktif kalorisi. Aşağıdakiler bunun içinde sayılır'}</small></span><span class="v gap">${watch === undefined ? 'Al' : fmt(watch)}</span></button>
     ${plan.map(x => h`<button class="item" data-a="startWorkout" data-x="${x.id}"><span class="grow">${x.name}<small>Programında bu gün var</small></span><span class="v gap">Başla</span></button>`)}
     ${acts.map(a => h`<button class="item" data-a="editAct" data-x="${a.id}"><span class="grow">${a.n}<small>${a.min ? `${fmt(a.min)} dk` : 'Elle girildi'}</small></span><span class="v">${fmt(a.kcal)}</span></button>`)}
-    <p class="soft">Hareketsiz halde günlük yakım: ${fmt(t.base)} kcal${factor() !== L.REST_FACTOR ? ' (kilo değişimine göre düzeltildi)' : ' (formülle tahmin)'}</p></section>`;
+    <p class="soft">Vücudun hiç spor yapmadan tam günde ${fmt(t.base)} kcal yakar${factor() !== L.REST_FACTOR ? ' (kilo değişimine göre düzeltildi)' : ' (formülle tahmin)'}</p></section>`;
 }
 const needBackup = () => S.log.length > 30 && (!S.lastBackup || L.daysBetween(S.lastBackup, today()) > 14);
 
@@ -270,6 +253,14 @@ const views = {
       : h`<label class="f">Ad<input name="n" value="${st.a?.n || 'Antrenman'}" required></label><label class="f">Aktif kalori (kcal)<input name="kcal" inputmode="numeric" value="${inp(st.a?.kcal)}" required></label><p class="soft">Toplam kaloriyi değil aktif kaloriyi yaz. Saatler sık sık yüksek gösterir.</p>`}
       <button class="btn burn wide">Kaydet</button>${st.a && h`<button type="button" class="link del" data-a="delAct" data-x="${st.a.id}">Bu aktiviteyi sil</button>`}</form>`,
 
+  watch: () => h`${bar('Saatten kalori al')}<form data-s="watch" class="stack">
+    <button type="button" class="btn burn wide" data-a="pasteWatch">Kopyalanan sayıyı al</button>
+    <label class="f big"><span class="soft">Aktif kalori (kcal)</span><input name="kcal" inputmode="decimal" value="${inp(L.watchOn(S, ui.d))}" autocomplete="off" required></label>
+    <p class="soft">Fitness uygulamasındaki Hareket halkasının sayısıdır, elle de yazabilirsin. Gün içinde tekrar alırsan yenisi eskisinin yerine geçer.</p>
+    <button class="btn wide">Kaydet</button>${L.watchOn(S, ui.d) !== undefined && h`<button type="button" class="link del" data-a="delWatch">Bu günün saat verisini sil</button>`}</form>
+    <h3>Kestirmeyi bir kez kur</h3><ol class="steps"><li>iPhone’da <b>Kestirmeler</b> uygulamasını aç, + ile yeni kestirme oluştur.</li><li><b>Sağlık Örneklerini Bul</b> eylemini ekle. Tür: <b>Aktif Enerji</b>, Başlangıç Tarihi: <b>bugün</b>.</li><li>Bir filtre daha ekle: Kaynak, <b>Apple Watch’un</b>. Yoksa telefon ve saat iki kez sayılır.</li><li><b>İstatistikleri Hesapla</b> ekle ve <b>Toplam</b> seç.</li><li><b>Panoya Kopyala</b> ekle, adını “Kalori” koy.</li></ol>
+    <p class="soft">Sonra her seferinde: Kalori kestirmesini çalıştır, buraya gel, “Kopyalanan sayıyı al”a bas. İlk seferde sayıyı Hareket halkasıyla karşılaştır.</p>`,
+
   weight: () => h`${bar('Tartı ekle')}<form data-s="weight" class="stack"><label class="f">Tarih<input type="date" name="d" value="${today()}" max="${today()}" required></label><label class="f big"><span class="soft">Kilo (kg)</span><input name="kg" inputmode="decimal" value="${inp(kgNow())}" required></label><p class="soft">Sabah, tuvaletten sonra ve kahvaltıdan önce tartılırsan sonuçlar karşılaştırılabilir olur.</p><button class="btn burn wide">Kaydet</button></form>
     ${Object.entries(S.weights).sort().reverse().slice(0, 15).map(([d, kg], _, all) => h`<div class="item"><span class="grow">${dateText(d)}</span><span class="v">${fmt(kg, 1)} kg</span>${all.length > 1 ? h`<button class="link del" data-a="delWeight" data-x="${d}">Sil</button>` : ''}</div>`)}`,
 
@@ -358,6 +349,12 @@ const A = {
   addAct: () => { openSheet('act', { mode: 'met' }); actPreview(); },
   editAct: id => { const a = S.acts.find(x => x.id === id); openSheet('act', { a, mode: ACTS.some(([n]) => n === a.n) ? 'met' : 'kcal' }); actPreview(); },
   actMode: x => { sheet.st.mode = x; drawSheet(); actPreview(); }, delAct: id => { S.acts = S.acts.filter(a => a.id !== id); closeSheet(); commit(); },
+  watch: () => openSheet('watch'), delWatch: () => { delete S.watch[ui.d]; closeSheet(); commit(); },
+  pasteWatch: async () => {
+    let t; try { t = await navigator.clipboard.readText(); } catch { return fail('Kopyalanan sayı okunamadı. Aşağıya elle yazabilirsin.'); }
+    const k = L.parseKcal(t); if (!between(k, 0, 8000)) return fail('Kopyalanan şey bir kalori sayısı değil. Önce Kalori kestirmesini çalıştır.');
+    const f = $('form[data-s=watch]'); if (f) { f.kcal.value = inp(k); F.watch(f); }
+  },
   addWeight: () => openSheet('weight'), delWeight: d => { delete S.weights[d]; commit(); drawSheet(); },
   editPlan: id => openSheet('plan', { x: id ? structuredClone(S.program.find(p => p.id === id)) : { name: '', wd: [], exs: [{ name: '', sets: '3', reps: '10' }] } }),
   planDay: i => { const w = sheet.st.x.wd, n = +i; w.includes(n) ? w.splice(w.indexOf(n), 1) : w.push(n); w.sort(); drawSheet(); },
@@ -373,7 +370,7 @@ const A = {
   viewSession: id => openSheet('session', { s: S.sessions.find(s => s.id === id) }),
   delSession: id => { S.sessions = S.sessions.filter(s => s.id !== id); S.acts = S.acts.filter(a => a.sid !== id); closeSheet(); commit(); toast('Antrenman ve kalorisi silindi'); },
   export: async () => {
-    const file = new File([JSON.stringify({ ...S, lastBackup: today() })], `terazi-${today()}.json`, { type: 'application/json' });
+    const file = new File([JSON.stringify({ ...S, lastBackup: today() })], `kalorimatik-${today()}.json`, { type: 'application/json' });
     try {
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
@@ -393,8 +390,8 @@ const I = {   // yazarken
 };
 
 function restore(text) {
-  let x; try { x = JSON.parse(text.trim()); } catch { return fail('Dosya okunamadı. Terazi’den aldığın .json dosyasını seçtiğinden emin ol.'); }
-  if (!validBackup(x) || !x.profile) return fail('Bu dosya bir Terazi yedeği değil.');
+  let x; try { x = JSON.parse(text.trim()); } catch { return fail('Dosya okunamadı. Kalorimatik’ten aldığın .json dosyasını seçtiğinden emin ol.'); }
+  if (!validBackup(x) || !x.profile) return fail('Bu dosya bir Kalorimatik yedeği değil.');
   const go = () => { S = { ...structuredClone(EMPTY), ...x }; ui.tab = 'today'; ui.d = today(); closeSheet(); commit(); toast('Yedek geri yüklendi'); };
   S.profile ? confirmSheet('Yedek geri yüklensin mi?', `Telefondaki ${S.log.length} yemek kaydının yerine yedekteki ${x.log.length} kayıt gelir.`, 'Geri yükle', go) : go();
 }
@@ -439,6 +436,7 @@ const F = {   // form gönderimleri
     else { const kcal = L.num(f.kcal.value); if (!between(kcal, 1, 8000)) return fail('Kaloriyi rakamla yaz.'); Object.assign(x, { n: f.n.value.trim() || 'Antrenman', kcal, min: st.a?.min }); }
     st.a ? Object.assign(st.a, x) : S.acts.push({ id: uid(), d: ui.d, ...x }); closeSheet(); commit(); toast('Aktivite kaydedildi');
   },
+  watch: f => { const k = L.parseKcal(f.kcal.value); if (!between(k, 0, 8000)) return fail('Kaloriyi rakamla yaz.'); S.watch[ui.d] = Math.round(k); closeSheet(); commit(); toast('Saat verisi kaydedildi'); },
   weight: f => { const kg = L.num(f.kg.value); if (!between(kg, 30, 300)) return fail('Kiloyu kg olarak yaz, örneğin 78,5.'); if (!f.d.value || f.d.value > today()) return fail('Bugün ya da daha önceki bir tarih seç.'); S.weights[f.d.value] = kg; closeSheet(); commit(); toast('Tartı kaydedildi'); },
   plan: () => { const x = sheet.st.x; x.name = x.name.trim(); x.exs = x.exs.map(e => ({ ...e, name: e.name.trim() })).filter(e => e.name); if (!x.name || !x.exs.length) { drawSheet(); return fail('Bir ad ve en az bir hareket yaz.'); } x.id ? S.program = S.program.map(p => p.id === x.id ? x : p) : S.program.push({ ...x, id: uid() }); closeSheet(); commit(); toast('Program kaydedildi'); },
   workout: f => {
@@ -459,7 +457,7 @@ document.addEventListener('change', e => { const k = e.target.dataset?.c;
 document.addEventListener('submit', e => { const k = e.target.dataset.s; if (k) { e.preventDefault(); F[k](e.target); } });
 // Uygulama gece açık kaldıysa yeni güne geç
 let seen = today();
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (sheet?.view === 'scan') closeSheet(); return; } if (today() !== seen) { if (ui.d === seen) ui.d = today(); seen = today(); calCache = null; if (S) render(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (sheet?.view === 'scan') closeSheet(); return; } if (today() !== seen) { if (ui.d === seen) ui.d = today(); seen = today(); calCache = null; } if (S?.profile && !sheet && ui.tab === 'today') render(); });
 
 load().then(s => { S = s; render(); loadLists(); }, e => { console.error(e); $('#app').textContent = 'Kayıtlar açılamadı. Uygulamayı kapatıp yeniden aç.'; });
 navigator.serviceWorker?.register('sw.js').catch(console.warn);

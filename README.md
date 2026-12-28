@@ -1,4 +1,4 @@
-# Terazi
+# Kalorimatik
 
 Kişisel kalori ve antrenman takibi. Derleme adımı yok, düz HTML/CSS/JS.
 
@@ -9,7 +9,7 @@ Kişisel kalori ve antrenman takibi. Derleme adımı yok, düz HTML/CSS/JS.
 4. Birkaç dakika sonra adres hazır olur: `https://KULLANICI-ADIN.github.io/terazi/`
 5. iPhone’da adresi **Safari** ile aç, Paylaş > Ana Ekrana Ekle. Bilgilerini **ana ekrandaki simgeden** açtıktan sonra gir: Safari sekmesi ile simgenin kayıtları ayrıdır.
 
-Terazi yedeklerini (`terazi-TARİH.json`) bu depoya yükleme, herkes görebilir.
+Kalorimatik yedeklerini (`kalorimatik-TARİH.json`) bu depoya yükleme, herkes görebilir.
 
 ## Mac’te deneme
     npm start      # http://localhost:8000
@@ -23,6 +23,8 @@ Terazi yedeklerini (`terazi-TARİH.json`) bu depoya yükleme, herkes görebilir.
 ## Hesaplar
 - Temel yakım: Mifflin-St Jeor × 1,2. En az 6 tartı, 14 gün ve günlerin %80’inde yemek kaydı olunca, son 28 günün kilo değişimiyle (1 kg ≈ 7700 kcal) düzeltilir.
 - Aktivite: (MET − 1,2) × kilo × saat. 1,2 zaten temel yakımda sayıldığı için düşülür.
+- Saat verisi girilen günde aktivite olarak yalnızca o sayılır ve temel yakımdaki hareket payı (bazalın %10’u) düşülür.
+- Harcadığın: temel yakımın günün geçen saatlerine düşen kısmı + aktivite. Alman gereken: tam günlük yakım − açık hedefi.
 - Karbonhidrat: USDA değerinden lif düşülür, etiketlerle aynı tanım olsun diye.
 
 Kaynaklar: USDA SR28 (kamu malı), Open Food Facts (ODbL), ZXing (MIT, `zxing-LICENSE.txt`).

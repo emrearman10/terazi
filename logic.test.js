@@ -85,3 +85,15 @@ test('porsiyon önerisi sadece aynı gıdaya', () => {
   const all = [...FOODS, ...dishes];
   assert.deepEqual(L.suggestPortion('Simit, Deneme', all), [['1 adet', 100]]); assert.equal(L.suggestPortion('Örnek Çörek', all), null); assert.equal(L.suggestPortion('', all), null);
 });
+test('saat verisi aktivitelerin yerine geçer, hareket payı iki kez sayılmaz', () => {
+  const d = '2026-06-01', S = { profile: me, weights: { [d]: 80 }, acts: [{ d, kcal: 300 }], log: [], watch: { [d]: 500 } }, t = L.dayTotals(S, d);
+  near(t.act, 500); near(t.base, 1780 * 1.1);
+  const H = history(1.35); H.watch = {}; for (const a of H.acts) H.watch[a.d] = a.kcal + 0.1 * L.bmr(me, H.weights[a.d], a.d);
+  near(L.calibrate(H, '2026-06-30').factor, 1.35, .01);
+});
+test('şu ana kadar harcanan', () => {
+  const x = L.soFar({ base: 2400, act: 300, k: 700 }, L.dayPart(new Date(2026, 5, 1, 12, 0))); near(x.burn, 1500); near(x.gap, 800);
+});
+test('panodaki kalori', () => {
+  assert.equal(L.parseKcal('523,4 kcal'), 523.4); assert.equal(L.parseKcal('1.234'), 1234); assert.equal(L.parseKcal('523.456'), 523.456); assert.equal(L.parseKcal('1.234,5'), 1234.5); assert.ok(Number.isNaN(L.parseKcal('merhaba')));
+});

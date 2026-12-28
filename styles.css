@@ -46,16 +46,17 @@ svg.i { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2;
 .week i { width:7px; height:7px; border-radius:50%; margin-top:.15rem; } .week .g { background:var(--burn); } .week .o { background:var(--food); }
 .week [aria-current] { background:var(--paper); color:var(--ink); }
 
-/* Terazi: ekranın tek koyu paneli */
-.hero { background:var(--hero); color:var(--hero-ink); border-radius:28px; padding:1.4rem 1rem 1.1rem; margin-bottom:1rem; }
-.scale { display:block; width:100%; height:auto; overflow:visible; }
-.scale .metal { stroke:var(--hero-ink); stroke-width:4; fill:none; stroke-linecap:round; } .scale .cord { stroke:var(--hero-soft); stroke-width:1.25; fill:none; opacity:.7; }
-.scale .beam { transform-origin:180px 30px; } .scale .beam,.scale .pan { transition:transform .7s cubic-bezier(.3,1.5,.5,1); }
-.scale text { text-anchor:middle; fill:var(--hero-ink); font-family:var(--display); } .scale .n { font-size:27px; font-weight:700; } .scale .l { font-size:14px; fill:var(--hero-soft); }
-.verdict { text-align:center; margin-top:.6rem; } .verdict strong { display:block; font:700 2.3rem/1.1 var(--display); letter-spacing:-.02em; }
-.verdict span { color:var(--hero-soft); font-size:.9rem; } .verdict .gap { color:var(--hero-burn); } .verdict .over { color:var(--hero-food); }
-.room { border-top:1px solid var(--hero-line); margin-top:.9rem; padding-top:.9rem; text-align:center; font-size:1.05rem; } .room b { font-family:var(--display); font-size:1.2rem; }
+/* Günün özeti: ekranın tek koyu paneli */
+.hero { background:var(--hero); color:var(--hero-ink); border-radius:28px; padding:1.3rem 1.25rem .6rem; margin-bottom:1rem; }
+.goal > span { color:var(--hero-soft); } .goal b { color:var(--hero-ink); }
+.goal strong { display:block; font:700 3rem/1.1 var(--display); letter-spacing:-.02em; } .goal strong small { font-size:1.3rem; letter-spacing:0; }
+.goal .bar { height:12px; border-radius:6px; background:var(--hero-line); margin:.6rem 0 .5rem; } .goal .bar i { background:var(--hero-ink); border-radius:6px; } .goal .bar .full { background:var(--hero-food); }
+.hero dl { margin:1rem 0 0; } .hero dl > div { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:58px; padding:.5rem 0; border-top:1px solid var(--hero-line); }
+.hero dt { font-weight:600; font-size:1.05rem; min-width:0; } .hero dt small { display:block; font-weight:400; font-size:.85rem; color:var(--hero-soft); }
+.hero dd { margin:0; font:700 1.6rem/1.1 var(--display); white-space:nowrap; } .hero dd small { font-size:.9rem; font-weight:500; }
+.hero .eat { color:var(--hero-food); } .hero .out { color:var(--hero-burn); }
 .gap { color:var(--burn); } .over { color:var(--food); }
+.steps { margin:.25rem 0; padding-left:1.4rem; } .steps li { margin:.5rem 0; }
 
 /* Makrolar */
 .label { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; background:var(--paper); border-radius:20px; padding:1rem; margin-bottom:1rem; }

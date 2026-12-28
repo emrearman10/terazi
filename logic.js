@@ -84,7 +84,12 @@ function slope(points) {
 }
 
 export const intakeOn = (S, date) => sum(S.log.filter(e => e.d === date).map(e => scale(e, e.g)));
-export const burnedOn = (S, date) => S.acts.filter(a => a.d === date).reduce((s, a) => s + a.kcal, 0);
+// Saatin günlük aktif kalorisi girildiyse o gün için tek kaynak odur: antrenmanlar zaten içindedir.
+export const watchOn = (S, date) => S.watch?.[date];
+export const burnedOn = (S, date) => watchOn(S, date) ?? S.acts.filter(a => a.d === date).reduce((s, a) => s + a.kcal, 0);
+// Saat gün içindeki ufak hareketleri de ölçer; temel yakımdaki hareket payı o gün düşülür, iki kez sayılmaz.
+export const MOVE_SHARE = 0.1;
+const restFactor = (S, date, factor) => factor - (watchOn(S, date) === undefined ? 0 : MOVE_SHARE);
 
 // Gerçek kilo değişiminden temel yakımı düzeltir. Bugün hariç son 28 güne bakar.
 export function calibrate(S, today) {
@@ -96,7 +101,7 @@ export function calibrate(S, today) {
   const days = [];
   for (let d = ws[0][0]; d < ws.at(-1)[0]; d = addDays(d, 1)) {
     const k = intakeOn(S, d).k, rest = bmr(S.profile, weightOn(S.weights, d), d);
-    if (k >= rest * 0.5) days.push({ k, act: burnedOn(S, d), rest });   // yarım bırakılmış günler sayılmaz
+    if (k >= rest * 0.5) days.push({ k, act: burnedOn(S, d) - (watchOn(S, d) === undefined ? 0 : MOVE_SHARE * rest), rest });   // yarım bırakılmış günler sayılmaz
   }
   need.days = days.length;
   if (days.length < span * 0.8) return { ok: false, why: 'days', need };
@@ -110,8 +115,22 @@ export function calibrate(S, today) {
 
 export function dayTotals(S, date, factor = REST_FACTOR) {
   const eaten = intakeOn(S, date), act = burnedOn(S, date);
-  const base = bmr(S.profile, weightOn(S.weights, date), date) * factor;
+  const base = bmr(S.profile, weightOn(S.weights, date), date) * restFactor(S, date, factor);
   return { ...eaten, act, base, burn: base + act, gap: base + act - eaten.k };
+}
+
+// Gün içinde şu ana kadar: vücudun yakımı saate göre, aktivite tam sayılır. part: günün geçen kısmı (0-1)
+export function soFar(t, part) {
+  const base = t.base * part, burn = base + t.act;
+  return { base, burn, gap: burn - t.k };
+}
+export const dayPart = d => (d.getHours() * 60 + d.getMinutes()) / 1440;
+
+// Panodan gelen "523,4 kcal", "1.234" gibi yazılardan sayıyı alır
+export function parseKcal(text) {
+  const s = String(text).match(/\d[\d.,]*/)?.[0].replace(/[.,]$/, '');
+  if (!s) return NaN;
+  return /^\d\.\d{3}$/.test(s) ? Number(s.replace('.', '')) : num(s);
 }
 
 export function eanValid(code) {

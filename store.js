@@ -1,6 +1,6 @@
 // Tüm veri tek bir nesne olarak telefonun IndexedDB'sinde durur.
 const open = () => new Promise((ok, no) => {
-  const r = indexedDB.open('terazi', 1);
+  const r = indexedDB.open('terazi', 1);   // eski ad: değişirse kayıtlar kaybolur
   r.onupgradeneeded = () => r.result.createObjectStore('kv');
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });
@@ -12,7 +12,7 @@ async function run(mode, fn) {
     t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error);
   });
 }
-export const EMPTY = { v: 1, profile: null, foods: [], log: [], acts: [], weights: {}, program: [], sessions: [], draft: null, lastBackup: null };
+export const EMPTY = { v: 1, profile: null, foods: [], log: [], acts: [], watch: {}, weights: {}, program: [], sessions: [], draft: null, lastBackup: null };
 export const load = async () => ({ ...structuredClone(EMPTY), ...(await run('readonly', s => s.get('state'))) });
 export const save = state => run('readwrite', s => s.put(state, 'state'));
 
