@@ -91,8 +91,11 @@ test('saat verisi aktivitelerin yerine geçer, hareket payı iki kez sayılmaz',
   const H = history(1.35); H.watch = {}; for (const a of H.acts) H.watch[a.d] = a.kcal + 0.1 * L.bmr(me, H.weights[a.d], a.d);
   near(L.calibrate(H, '2026-06-30').factor, 1.35, .01);
 });
-test('şu ana kadar harcanan', () => {
-  const x = L.soFar({ base: 2400, act: 300, k: 700 }, L.dayPart(new Date(2026, 5, 1, 12, 0))); near(x.burn, 1500); near(x.gap, 800);
+test('günlük limit sabit: aktivite ve saat verisi eklenmez', () => {
+  const d = '2026-06-01', S = { profile: { ...me, deficit: 400 }, weights: { [d]: 80 }, acts: [], log: [] };
+  near(L.dayLimit(S, d).limit, 1780 * 1.2 - 400);
+  S.acts.push({ d, kcal: 600 }); S.watch = { [d]: 700 }; near(L.dayLimit(S, d).limit, 1780 * 1.2 - 400);
+  S.profile.limit = 1900; assert.equal(L.dayLimit(S, d).limit, 1900); near(L.dayLimit(S, d).deficit, 1780 * 1.2 - 1900);
 });
 test('panodaki kalori', () => {
   assert.equal(L.parseKcal('523,4 kcal'), 523.4); assert.equal(L.parseKcal('1.234'), 1234); assert.equal(L.parseKcal('523.456'), 523.456); assert.equal(L.parseKcal('1.234,5'), 1234.5); assert.ok(Number.isNaN(L.parseKcal('merhaba')));

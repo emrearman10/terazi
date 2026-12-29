@@ -119,12 +119,12 @@ export function dayTotals(S, date, factor = REST_FACTOR) {
   return { ...eaten, act, base, burn: base + act, gap: base + act - eaten.k };
 }
 
-// Gün içinde şu ana kadar: vücudun yakımı saate göre, aktivite tam sayılır. part: günün geçen kısmı (0-1)
-export function soFar(t, part) {
-  const base = t.base * part, burn = base + t.act;
-  return { base, burn, gap: burn - t.k };
+// Günlük limit sabittir: spor ya da saat verisi değiştirmez. Elle limit yazıldıysa o geçerlidir.
+export function dayLimit(S, date, factor = REST_FACTOR) {
+  const rest = bmr(S.profile, weightOn(S.weights, date), date) * factor;
+  const limit = S.profile.limit ?? Math.max(0, rest - S.profile.deficit);
+  return { limit, rest, deficit: rest - limit };
 }
-export const dayPart = d => (d.getHours() * 60 + d.getMinutes()) / 1440;
 
 // Panodan gelen "523,4 kcal", "1.234" gibi yazılardan sayıyı alır
 export function parseKcal(text) {

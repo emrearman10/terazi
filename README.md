@@ -24,7 +24,7 @@ Kalorimatik yedeklerini (`kalorimatik-TARİH.json`) bu depoya yükleme, herkes g
 - Temel yakım: Mifflin-St Jeor × 1,2. En az 6 tartı, 14 gün ve günlerin %80’inde yemek kaydı olunca, son 28 günün kilo değişimiyle (1 kg ≈ 7700 kcal) düzeltilir.
 - Aktivite: (MET − 1,2) × kilo × saat. 1,2 zaten temel yakımda sayıldığı için düşülür.
 - Saat verisi girilen günde aktivite olarak yalnızca o sayılır ve temel yakımdaki hareket payı (bazalın %10’u) düşülür.
-- Harcadığın: temel yakımın günün geçen saatlerine düşen kısmı + aktivite. Alman gereken: tam günlük yakım − açık hedefi.
+- Günlük limit: temel yakım − açık hedefi ya da Ayarlar’da elle yazılan sayı. Aktivite limite eklenmez, ana ekranda ayrıca gösterilir. İlerleme’deki günlük açık aktiviteyi de sayar.
 - Karbonhidrat: USDA değerinden lif düşülür, etiketlerle aynı tanım olsun diye.
 
 Kaynaklar: USDA SR28 (kamu malı), Open Food Facts (ODbL), ZXing (MIT, `zxing-LICENSE.txt`).
